@@ -103,7 +103,7 @@ body.singing #stage{display:flex}
 .bar .t{height:16px;border-radius:9px;background:#140a28;overflow:hidden}
 .bar .t i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--yel))}
 .rbtns{display:grid;gap:10px;margin-top:18px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--red);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;z-index:9;display:none;width:max-content;max-width:92vw}
+.toast{pointer-events:none;position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--red);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;z-index:9;display:none;width:max-content;max-width:92vw}
 .toast.on{display:block}
 .dlg{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:10;padding:14px;overflow:auto}
 .dlg.on{display:grid}
@@ -301,7 +301,7 @@ async function find(){
   getCtx();
   $('found').innerHTML='<p class="note">Finding your song…</p>';$('foundBtns').innerHTML='';
   const lr=await lrcSearch(q);if(my!==findSeq)return;
-  const best=lr[0];
+  const best=lr[0];for(const l of lr){const pre=l.artistName+' - ';if(l.trackName.startsWith(pre))l.trackName=l.trackName.slice(pre.length)}
   S.title=best?best.trackName:q;S.artist=best?best.artistName:'';
   $('ytLink').href='https://www.youtube.com/results?search_query='+encodeURIComponent((S.artist+' '+S.title).trim()+(S.ver==='kara'?' karaoke':' lyrics'));
   if(!ytKey()){$('needKey').hidden=false;
@@ -344,12 +344,16 @@ function loadYTApi(){return ytApi||(ytApi=new Promise((res,rej)=>{if(window.YT&&
   window.onYouTubeIframeAPIReady=()=>res();const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytApi=null;rej()};document.head.appendChild(s)}))}
 loadYTApi().catch(()=>{});
 async function cue(id){
-  S.ready=false;
+  S.ready=false;S.cueId=id;
   try{await loadYTApi()}catch{toast("YouTube didn't load. Check your internet.");return}
   if(S.player&&S.player.cueVideoById){S.player.cueVideoById(id);S.ready=true;return}
   S.player=new YT.Player('ytPlayer',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1,controls:1,fs:0,iv_load_policy:3},
     events:{onReady:()=>{S.ready=true},onStateChange:e=>onYTState(e.data),
-      onError:e=>{const m=e.data===101||e.data===150?"This video can't play outside YouTube. Pick another from \"Wrong song?\"":"That video couldn't be played. Try another.";toast(m);if(P&&P.mode==='yt')quit()}}});
+      onError:e=>{if(P&&P.mode==='yt'&&P.running)quit();
+        const i=S.vids.findIndex(x=>x.id===S.video?.id),nx=i>=0?S.vids[i+1]:null;
+        if(nx){toast('That version is blocked from playing here, so I picked another one.',true);nx._l=null;chooseVideo(nx);return}
+        S.ready=false;$('foundBtns').innerHTML='';
+        toast("The owner of that video blocks it on other websites. Try another one. Lyric videos usually work.")}}});
 }
 function onYTState(st){if(!P||P.mode!=='yt'||!P.running)return;
   if(st===1){P.paused=false;P.playing=true;if(!P.dur)P.dur=S.player.getDuration()||0}
